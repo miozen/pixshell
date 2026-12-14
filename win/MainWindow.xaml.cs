@@ -1221,6 +1221,7 @@ public partial class MainWindow : Window
         SidebarColumn.Width = new GridLength(collapsed ? 26 : _sidebarWidth);
         Monitor.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
         SidebarRail.Visibility = collapsed ? Visibility.Visible : Visibility.Collapsed;
+        if (!collapsed) KickPollMonitorDebounced();
     }
 
     private void SideSplitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
@@ -1237,7 +1238,7 @@ public partial class MainWindow : Window
     private void OpenConnMgr_Click(object sender, RoutedEventArgs e) => ShowConnectionManager();
     private void NewHost_Click(object sender, RoutedEventArgs e) => NewHostFlow();
 
-    // ＋快速连接：始终显示落地页（覆盖当前终端），并收起侧栏+坞，对齐 mac showQuickConnect/collapseChrome。
+    // ＋快速连接：始终显示落地页（覆盖当前终端），保留用户当前的侧栏与底栏展开状态。
     private void QuickConnect_Click(object sender, RoutedEventArgs e)
     {
         // 连接中/失败淡出未完时 ConnectAnim Z=20 会盖死落地页 → 先强制收
@@ -1249,8 +1250,6 @@ public partial class MainWindow : Window
         // 有会话才出返回箭头
         QuickConnectPanel.SetShowsBack(Sessions.Items.Count > 0);
         QuickConnectPanel.Reload();
-        SetSidebarCollapsed(true);
-        SetDockCollapsed(true);
         // 必须藏 WebView2 HWND，否则空气空间挡落地页点击
         SetSessionViewsVisible(false);
     }
@@ -2087,17 +2086,18 @@ public partial class MainWindow : Window
             var outp = await session.ExecAsync(UI.MonitorSidebar.MonitorCommandFor(Monitor.SelectedNetworkInterface));
             if (!IsActiveSession(session)) return; // 轮询期间用户切走了
             if (outp != null && outp.Contains("===mon===")) Monitor.Update(UI.MonitorSidebar.ParseMonitor(outp));
-            // 本地→SSH 延迟：TCP 22 端口测时，3s 节流
+            // 本地→SSH 延迟：使用目标主机端口（默认 22）TCP 测时，3s 节流
             if ((DateTime.UtcNow - _lastPingAt).TotalSeconds >= 3)
             {
                 _lastPingAt = DateTime.UtcNow;
+                var port = session.SourceHost?.Port is > 0 and <= 65535 ? session.SourceHost.Port : 22;
                 _ = Task.Run(async () =>
                 {
                     try
                     {
                         var sw = System.Diagnostics.Stopwatch.StartNew();
                         using var tcp = new System.Net.Sockets.TcpClient();
-                        await tcp.ConnectAsync(host, 22).WaitAsync(TimeSpan.FromSeconds(2));
+                        await tcp.ConnectAsync(host, port).WaitAsync(TimeSpan.FromSeconds(2));
                         sw.Stop();
                         Monitor.PushPing(sw.Elapsed.TotalMilliseconds);
                     }

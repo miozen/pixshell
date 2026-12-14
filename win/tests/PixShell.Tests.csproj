@@ -38,5 +38,6 @@
     <Compile Include="..\Sftp\RemoteFileOverwrite.cs" Link="Sftp\RemoteFileOverwrite.cs" />
     <Compile Include="..\Sftp\SftpTransfer.cs" Link="Sftp\SftpTransfer.cs" />
     <Compile Include="..\Sftp\ScpLsParser.cs" Link="Sftp\ScpLsParser.cs" />
+    <Compile Include="..\UI\MonitorScript.cs" Link="UI\MonitorScript.cs" />
   </ItemGroup>
 </Project>

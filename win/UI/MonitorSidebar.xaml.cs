@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -316,7 +315,7 @@ public partial class MonitorSidebar : UserControl
     }
 
     private static bool IsSafeInterfaceName(string name) =>
-        Regex.IsMatch(name, "^[A-Za-z0-9_.:@-]+$");
+        MonitorScript.IsSafeInterfaceName(name);
 
     /// <summary>字节/秒 → 人类可读速率（B/s · KB/s · MB/s · GB/s）。</summary>
     private static string FormatRate(double bytesPerSec)
@@ -367,43 +366,11 @@ public partial class MonitorSidebar : UserControl
         return row;
     }
 
-    // Linux 监控一行命令：去掉 sleep 1，吐 cpu_idle/cpu_total 供客户端差分（~1s 墙钟/次 → ~几十 ms）。
-    // 仍保留 cpu= 瞬时估算兼容旧解析。
-    public const string MonitorCommand = @"
-echo ===mon===
-awk '{printf ""uptime=%dd%dh%dm\n"",$1/86400,($1%86400)/3600,($1%3600)/60}' /proc/uptime 2>/dev/null
-echo ""load=$(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null | tr ' ' ',')""
-awk '/^cpu /{i=$5;t=0;for(x=2;x<=NF;x++)t+=$x; printf ""cpu_idle=%d\ncpu_total=%d\n"",i,t; if(t>0)printf ""cpu=%.0f\n"",100-i*100/t; else print ""cpu=0""}' /proc/stat 2>/dev/null
-free -m 2>/dev/null | awk '/^Mem:/{printf ""mem=%.0f|%.1fG/%.1fG\n"",$3*100/$2,$3/1024,$2/1024}'
-free -m 2>/dev/null | awk '/^Swap:/{if($2>0)printf ""swap=%.0f|%.1fG/%.1fG\n"",$3*100/$2,$3/1024,$2/1024; else printf ""swap=0|0/0\n""}'
-printf ""disks=""; df -h 2>/dev/null | awk '$1 ~ /^\/dev/{printf ""%s|%s|%s;"",$6,$4,$2}'; echo
-printf ""procs=""; ps aux 2>/dev/null | sed 1d | sort -rk4 | awk 'NR<=5{c=$11; sub(/.*\//,"""",c); printf ""%dM|%s|%s;"",$6/1024,$3,c}'; echo
-printf ""netifs=""; cat /proc/net/dev 2>/dev/null | tr ':' ' ' | awk 'NR>2 && $1!=""lo""{printf ""%s,"",$1}'; echo
-cat /proc/net/dev 2>/dev/null | tr ':' ' ' | awk 'NR>2 && $1!=""lo"" && $1 !~ /^(docker|veth|br-)/{print ""netif=""$1; print ""netrx=""$2; print ""nettx=""$10; print ""netval=""$2+$10; exit}'
-";
-
     /// <summary>默认采集自动选择的网卡；用户选择网卡时只覆写网络计数行，其他监控语义不变。</summary>
-    public static string MonitorCommandFor(string? networkInterface)
-    {
-        if (string.IsNullOrWhiteSpace(networkInterface) || !IsSafeInterfaceName(networkInterface)) return MonitorCommand;
-        return MonitorCommand + $@"
-cat /proc/net/dev 2>/dev/null | tr ':' ' ' | awk -v wanted='{networkInterface}' 'NR>2 && $1==wanted{{print ""netif=""$1; print ""netrx=""$2; print ""nettx=""$10; print ""netval=""$2+$10; exit}}'
-";
-    }
+    public static string MonitorCommandFor(string? networkInterface) =>
+        MonitorScript.MonitorCommandFor(networkInterface);
 
     /// <summary>解析 ===mon=== 之后的 KEY=value 输出行（对齐 mac parseMonitor）。</summary>
-    public static Dictionary<string, string> ParseMonitor(string output)
-    {
-        var m = new Dictionary<string, string>();
-        foreach (var raw in output.Split('\n'))
-        {
-            var line = raw.TrimEnd('\r');
-            var eq = line.IndexOf('=');
-            if (eq <= 0) continue;
-            var k = line[..eq].Trim();
-            var v = line[(eq + 1)..].Trim();
-            if (k.Length > 0) m[k] = v;
-        }
-        return m;
-    }
+    public static Dictionary<string, string> ParseMonitor(string output) =>
+        MonitorScript.ParseMonitor(output);
 }

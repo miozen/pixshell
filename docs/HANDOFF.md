@@ -1,22 +1,21 @@
 # 开发接力状态
 
-- **Last Updated**: 2026-11-26（R5 最终收尾修复与全量门禁验证已拆分提交并推送 `origin/dev`）
-- **Current Branch**: `dev`（跟踪 `origin/dev`，R0–R5 全部提交已同步远端）
-- **Working Tree**: **CLEAN**（R5 尾项修复与最终文档已拆分提交并推送 `origin/dev`；未改 `mac/`）
-- **Current Phase**: **R0–R5 Windows 专项整治全部本地编码、自动化回归、零警告发布与 ZIP 验证完成**。
-- **Current Task**: 等待用户按发布门禁决定是否手动触发 `dev` 分支 Windows GitHub Actions 验证 `.exe` 安装包并批准 `dev → main` 正式发布。
-- **Last Completed（R5）**:
-  - 空引用尾项清零：修复 `TerminalSession.Dispose` 中未初始化 `CoreWebView2` 的事件解绑及 `HeadlessBridgeHost.BridgeWrite` 的 `s.Shell == null` 判空；
-  - 完整门禁验证：`clean → Release publish`（`0` 错误 / `0` 警告）、`72/72` xUnit + WSL 隔离集成检查、`0.2.0` 版本一致性、漏洞扫描（`0` 漏洞）及 `PixShell-0.2.0-win-x64.zip` 打包全部通过并推送 `origin/dev`。
-- **Validation Performed（R5 最终状态）**:
-  - 构建：`Release / net10.0-windows / win-x64`（self-contained），最新可执行文件 `D:\20_Projects\pixshell\win\publish\win-x64\PixShell.exe`（`2026/11/26 16:34:41`，`198144` 字节），`0` 错误 / **`0` 警告**；
-  - ZIP 包：`D:\20_Projects\pixshell\win\dist\artifacts\PixShell-0.2.0-win-x64.zip`（`67,310,001` 字节）；
-  - 自动化测试：`Invoke-IsolatedIntegrationTests.ps1` **`72/72` 通过**（`0` 失败 / `0` 跳过 / `5.11s` / `0` 警告）+ WSL2 隔离检查通过；
-  - 前置实机冒烟：`R1`（`Preliminary Pass`）、`R2-S1`～`R2-S4`（`Passed`）、`R3-S1`～`R3-S3`（`Passed`）、`R4-S1`～`R4-S3`（`Passed`）。
+- **Last Updated**: 2026-12-14（完成连接管理器滚轮、Debian 实时监控与快速连接布局保留修复；待推送 `origin/dev` 并做 Windows 端编译测试）
+- **Current Branch**: `dev`（本地同步自 `origin/dev` `0f180b2`，含本轮修复待提交推送）
+- **Working Tree**: **MODIFIED** — 本轮 Windows 修复与 `MonitorScriptTests` 待提交推送
+- **Current Phase**: **R0–R5 专项整治后新增 3 项体验与 Debian 监控修复（待 Windows 端回归测试与构建验证）**。
+- **Current Task**: 提交并推送本轮修复至 `origin/dev`，随后开展全仓只读排查（硬编码与隐藏缺陷）。
+- **Last Completed**:
+  - 连接管理器：移除分组内部嵌套 `ScrollViewer`，由外层统一响应滚轮；
+  - 实时监控：抽取 `MonitorScript` 强制 LF 与 `export LC_ALL=C`（修复 Debian `dash` + CRLF 空返回及非英文 locale 失效），延迟测时读取 `SourceHost.Port`，展开侧栏立即触发采样；
+  - 快速连接：`QuickConnect_Click` 保留用户当前的侧栏与底栏展开状态；
+  - 新增 `win/tests/MonitorScriptTests.cs`。
+- **Validation Performed**:
+  - `git diff --check` 通过；
+  - 提取 `MonitorScript` 脚本在本机 `/bin/sh`（`dash`）实跑退出码 `0`、`stderr` 为空、输出正常字段。
 - **Validation Pending / Environment-Limited**:
-  - `Pending`：GitHub Actions `dev` 手动触发 Windows 安装包（`.exe` Inno Setup 验收）与正式 `dev → main` 发布批准；
-  - `Environment-Limited`：实时 `sshd` / 代理协议回环自动化集成（本机及 WSL `Ubuntu` 未安装 Docker / `openssh-server`）。
+  - `Pending`：当前 Linux 主机未安装 `dotnet` SDK 及 WPF targets，`dotnet test win/tests/PixShell.Tests.csproj -c Release`、Windows `Release / net10.0-windows / win-x64` 构建、实机冒烟（连接管理器滚轮、Debian 监控、快速连接布局）及 `dev` 分支 GitHub Actions 安装包验证均待执行。
 - **Known Issues / Blockers**:
-  - 本机未安装 `docker`、Windows/WSL `sshd`、`gh` CLI 与 `ISCC.exe`。
-- **Exact Next Action**: 按发布门禁在 `dev` 分支手动触发一次 Windows GitHub Actions 验证 `PixShell-0.2.0-win-x64-setup.exe` 安装包产物；通过后经用户明确批准执行 `dev → main` 正式发布合入。
-- **Cross-machine Ready**: **YES** — R0–R5 全部修复、测试与文档已完成拆分提交并推送 `origin/dev`。
+  - 本机未安装 `dotnet` SDK（无法在本地运行 xUnit 测试与 WPF 编译）。
+- **Exact Next Action**: 提交并推送本轮修改到 `origin/dev`，然后在 Windows 环境或 `dev` 分支手动触发 GitHub Actions 运行 `dotnet test` 与 Release 构建并完成实机冒烟。
+- **Cross-machine Ready**: **PENDING** — 待提交并推送至 `origin/dev`。
