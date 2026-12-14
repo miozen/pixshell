@@ -1040,6 +1040,7 @@ public partial class MainWindow : Window
         // WebView2 是 HwndHost，RTB 拍不到 HWND → 全黑遮罩 0.6–0.85s 闪黑/抖动。
         // 终端会话一律 WebView2，切 tab 禁止再走 RTB 涟漪（TransitionImage 保留给非 HWND 场景）。
         if (_showingQuickConnect) LeaveQuickConnect();
+        Monitor.ResetMetrics();
         RefreshConnState();
         SyncDockSession();
         KickPollMonitorDebounced();
@@ -1202,6 +1203,7 @@ public partial class MainWindow : Window
         else
         {
             // 先收 QC，再亮 HWND（顺序不可反）
+            QuickConnectPanel.SetShowsBack(false);
             QuickConnectPanel.Visibility = Visibility.Collapsed;
             WorkCenter.SetResourceReference(BackgroundProperty, "BrushTerm");
             SetSessionViewsVisible(true);
@@ -2083,7 +2085,10 @@ public partial class MainWindow : Window
             Monitor.SetConnected(true, host);
             _lastPollKick = DateTime.UtcNow;
             // 跑监控脚本；输出里要有 ===mon=== 标记才解析，避免把普通命令输出当监控数据。
-            var outp = await session.ExecAsync(UI.MonitorSidebar.MonitorCommandFor(Monitor.SelectedNetworkInterface));
+            // 监控轮询使用 5s 较短超时，防止慢会话长期占用全局单飞锁阻塞其他标签刷新。
+            var outp = await session.ExecAsync(
+                UI.MonitorSidebar.MonitorCommandFor(Monitor.SelectedNetworkInterface),
+                TimeSpan.FromSeconds(5));
             if (!IsActiveSession(session)) return; // 轮询期间用户切走了
             if (outp != null && outp.Contains("===mon===")) Monitor.Update(UI.MonitorSidebar.ParseMonitor(outp));
             // 本地→SSH 延迟：使用目标主机端口（默认 22）TCP 测时，3s 节流

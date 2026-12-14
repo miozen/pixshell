@@ -1,21 +1,19 @@
 # 开发接力状态
 
-- **Last Updated**: 2026-12-14（完成连接管理器滚轮、Debian 实时监控与快速连接布局保留修复；待推送 `origin/dev` 并做 Windows 端编译测试）
-- **Current Branch**: `dev`（本地同步自 `origin/dev` `0f180b2`，含本轮修复待提交推送）
-- **Working Tree**: **MODIFIED** — 本轮 Windows 修复与 `MonitorScriptTests` 待提交推送
-- **Current Phase**: **R0–R5 专项整治后新增 3 项体验与 Debian 监控修复（待 Windows 端回归测试与构建验证）**。
-- **Current Task**: 提交并推送本轮修复至 `origin/dev`，随后开展全仓只读排查（硬编码与隐藏缺陷）。
+- **Last Updated**: 2026-12-14（完成 SysInfo CRLF/locale、监控切签重置与 5s 超时、路由主机校验修复并推送 `origin/dev`；待 Windows 端编译测试）
+- **Current Branch**: `dev`（已同步推送至 `origin/dev`，含两轮后置修复）
+- **Working Tree**: **CLEAN**（全部修复、测试与文档已提交并推送 `origin/dev`）
+- **Current Phase**: **R0–R5 专项整治后两轮体验、Debian 脚本兼容与安全加固修复完成（待 Windows 端回归测试与构建验证）**。
+- **Current Task**: 等待在 Windows 环境或 `dev` 分支手动触发 GitHub Actions 运行 `dotnet test`、Release 构建与实机冒烟。
 - **Last Completed**:
-  - 连接管理器：移除分组内部嵌套 `ScrollViewer`，由外层统一响应滚轮；
-  - 实时监控：抽取 `MonitorScript` 强制 LF 与 `export LC_ALL=C`（修复 Debian `dash` + CRLF 空返回及非英文 locale 失效），延迟测时读取 `SourceHost.Port`，展开侧栏立即触发采样；
-  - 快速连接：`QuickConnect_Click` 保留用户当前的侧栏与底栏展开状态；
-  - 新增 `win/tests/MonitorScriptTests.cs`。
+  - 第一批（`5a47745`）：连接管理器滚轮统一、Debian 监控 LF+`LC_ALL=C`+端口读取+展开刷新、快速连接保留侧栏/底栏与 `MonitorScriptTests`；
+  - 第二批：抽取 `RemoteScripts` 为 `SysInfoWindow` 注入 LF+`LC_ALL=C`、切签调用 `Monitor.ResetMetrics()` 并收敛 `PollMonitor` 超时至 `5s`、为 `ToolsPanel.CmdRoute` 增加主机校验与转义，并新增 `RemoteScriptsTests`。
 - **Validation Performed**:
   - `git diff --check` 通过；
-  - 提取 `MonitorScript` 脚本在本机 `/bin/sh`（`dash`）实跑退出码 `0`、`stderr` 为空、输出正常字段。
+  - `MonitorScript` 与 `RemoteScripts` 的 POSIX 脚本均已在本机 `/bin/sh`（`dash`）实跑通过（退出码 `0`、`stderr` 为空）。
 - **Validation Pending / Environment-Limited**:
-  - `Pending`：当前 Linux 主机未安装 `dotnet` SDK 及 WPF targets，`dotnet test win/tests/PixShell.Tests.csproj -c Release`、Windows `Release / net10.0-windows / win-x64` 构建、实机冒烟（连接管理器滚轮、Debian 监控、快速连接布局）及 `dev` 分支 GitHub Actions 安装包验证均待执行。
+  - `Pending`：当前 Linux 主机未安装 `dotnet` SDK 及 WPF targets，`dotnet test win/tests/PixShell.Tests.csproj -c Release`、Windows `Release / net10.0-windows / win-x64` 构建、实机冒烟（连接管理器滚轮、Debian 监控/系统信息、切签图表重置、快速连接布局、路由追踪拦截）及 `dev` 分支 GitHub Actions 安装包验证均待执行。
 - **Known Issues / Blockers**:
   - 本机未安装 `dotnet` SDK（无法在本地运行 xUnit 测试与 WPF 编译）。
-- **Exact Next Action**: 提交并推送本轮修改到 `origin/dev`，然后在 Windows 环境或 `dev` 分支手动触发 GitHub Actions 运行 `dotnet test` 与 Release 构建并完成实机冒烟。
-- **Cross-machine Ready**: **PENDING** — 待提交并推送至 `origin/dev`。
+- **Exact Next Action**: 在 Windows 环境拉取最新 `origin/dev` 或手动触发 `dev` 分支 GitHub Actions，运行 `dotnet test win/tests/PixShell.Tests.csproj -c Release` 与 Release 构建并完成上述实机冒烟。
+- **Cross-machine Ready**: **YES** — 全部改动已提交并推送 `origin/dev`。

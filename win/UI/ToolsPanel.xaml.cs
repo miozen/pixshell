@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using PixShell.Monitor;
 
 namespace PixShell.UI;
 
@@ -19,7 +20,7 @@ public partial class ToolsPanel : UserControl
     public const string CmdProcess = "ps -eo pid,user,rss,pcpu,comm,args --sort=-pcpu 2>/dev/null | head -n 80 || ps w 2>/dev/null | head -n 80";
     public const string CmdNetwork = "ss -tulnpH 2>/dev/null || netstat -tulnp 2>/dev/null | tail -n +3";
     public static string CmdRoute(string host) =>
-        $"echo '=== PING ==='; ping -c 4 -W 2 {host} 2>&1; echo; echo '=== TRACE ==='; traceroute -n -w 1 -q 1 -m 12 {host} 2>&1 || tracepath {host} 2>&1";
+        RemoteScripts.TryBuildRouteCommand(host, out _, out var cmd, out _) ? cmd : "";
     public const string CmdSpeed =
         "echo '下载 10MB 测速中…'\n" +
         "curl -o /dev/null -s -w '下载速度: %{speed_download} B/s\\n耗时: %{time_total} s\\n' https://speed.cloudflare.com/__down?bytes=10000000 2>&1 " +
@@ -277,7 +278,12 @@ public partial class ToolsPanel : UserControl
         {
             var host = PromptText("路由追踪", "输入目标主机 / IP", "1.1.1.1");
             if (string.IsNullOrWhiteSpace(host)) return;
-            await RunAsync($"路由追踪 {host}", CmdRoute(host));
+            if (!RemoteScripts.TryBuildRouteCommand(host, out var safeHost, out var cmd, out var error))
+            {
+                _result.ShowText(error, "路由追踪");
+                return;
+            }
+            await RunAsync($"路由追踪 {safeHost}", cmd);
         }
         catch { }
     }

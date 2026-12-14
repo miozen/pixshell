@@ -123,11 +123,12 @@ F0/W0/W1 的验收标准以 [WINDOWS_FINALSHELL_ALIGNMENT_CONTRACT.md](WINDOWS_F
   - 全量测试与隔离集成：`win/tests/Invoke-IsolatedIntegrationTests.ps1` 通过，xUnit **`72/72` 通过**（`0` 失败、`0` 跳过、`5.11s`、`0` 警告），WSL2 `Ubuntu` GNU `tar` 分阶段提取与只读失败验证通过；
   - 完整发布与打包：`win/build.ps1 -Action clean` → `win/build.ps1 -Action publish` 生成 `D:\20_Projects\pixshell\win\publish\win-x64\PixShell.exe`（`2026/11/26 16:34:41`，`198144` 字节）；`win/installer/package-win.ps1 -SkipInstaller` 生成 `D:\20_Projects\pixshell\win\dist\artifacts\PixShell-0.2.0-win-x64.zip`（`67310001` 字节）。
 
-- **R5 后用户体验与 Debian 监控修复（待 Windows 端测试/构建）**：
+- **R5 后用户体验与全仓稳健性修复（待 Windows 端测试/构建）**：
   - [ConnectionManagerWindow.xaml.cs](../win/UI/ConnectionManagerWindow.xaml.cs)：移除分组内部嵌套 `ScrollViewer`，由外层主 `ScrollViewer` 统一响应鼠标滚轮；
-  - [MonitorScript.cs](../win/UI/MonitorScript.cs)、[MonitorSidebar.xaml.cs](../win/UI/MonitorSidebar.xaml.cs) 与 [MainWindow.xaml.cs](../win/MainWindow.xaml.cs)：监控脚本强制规范化 `\n` 行尾并注入 `export LC_ALL=C`（修复 Windows CRLF 下 Debian `dash` `/bin/sh` 报错与非英文 locale 匹配失效），本地延迟测时改为读取 `SourceHost.Port`（默认 `22`），展开侧栏时立即刷新监控；
-  - [MainWindow.xaml.cs](../win/MainWindow.xaml.cs)：`QuickConnect_Click` 不再强制折叠侧栏与底部命令/文件栏；
-  - 新增 [MonitorScriptTests.cs](../win/tests/MonitorScriptTests.cs)（当前 Linux 主机未安装 `dotnet` SDK，`dotnet test` 与 WPF 编译保持 **pending**；已通过 `/bin/sh` 实跑脚本及 `git diff --check`）。
+  - [MonitorScript.cs](../win/UI/MonitorScript.cs)、[MonitorSidebar.xaml.cs](../win/UI/MonitorSidebar.xaml.cs) 与 [MainWindow.xaml.cs](../win/MainWindow.xaml.cs)：监控脚本强制规范化 `\n` 行尾并注入 `export LC_ALL=C`（修复 Windows CRLF 下 Debian `dash` `/bin/sh` 报错与非英文 locale 匹配失效），本地延迟测时改为读取 `SourceHost.Port`（默认 `22`），展开侧栏时立即刷新监控；切换会话标签时重置监控基线与图表，并将 `PollMonitor` 的 `ExecAsync` 超时收敛至 `5s`（[TerminalSession.cs](../win/TerminalSession.cs) 同步支持 `ExecAsync(..., TimeSpan? timeout)` 及超时终止挂起子进程）；
+  - [RemoteScripts.cs](../win/Monitor/RemoteScripts.cs)、[SysInfoWindow.xaml.cs](../win/UI/SysInfoWindow.xaml.cs) 与 [ToolsPanel.xaml.cs](../win/UI/ToolsPanel.xaml.cs)：`SysInfoWindow` 采集脚本统一规范化 `\n` 行尾与 `export LC_ALL=C`；`ToolsPanel` 路由追踪目标主机增加字符白名单/非前导 `-` 校验与单引号转义；
+  - [MainWindow.xaml.cs](../win/MainWindow.xaml.cs)：`QuickConnect_Click` 不再强制折叠侧栏与底部命令/文件栏，并在退出快速连接视图时统一隐藏返回按钮；
+  - 新增 [MonitorScriptTests.cs](../win/tests/MonitorScriptTests.cs) 与 [RemoteScriptsTests.cs](../win/tests/RemoteScriptsTests.cs)（当前 Linux 主机未安装 `dotnet` SDK，`dotnet test` 与 WPF 编译保持 **pending**；已通过 `/bin/sh` 实跑脚本及 `git diff --check`）。
 
 ## Blockers
 

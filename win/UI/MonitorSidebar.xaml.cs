@@ -109,23 +109,29 @@ public partial class MonitorSidebar : UserControl
         ConnText.Text = on ? "已连接" : "已断开";
         ConnToggleBtn.Content = on ? "断开" : "连接";
         IpValue.Text = string.IsNullOrEmpty(ip) ? "-" : ip;
-        if (!on)
-        {
-            UptimeValue.Text = "-"; LoadValue.Text = "-";
-            CpuBar.SetValue(0, ""); MemBar.SetValue(0, ""); SwapBar.SetValue(0, "");
-            ProcBody.Children.Clear(); DiskBody.Children.Clear();
-            NetTitle.Text = "-";
-            _netInited = false;
-            _lastRx = _lastTx = 0;
-            _lastNetIp = "";
-            _lastProcs = _lastDisks = "\0";
-            _lastUptime = _lastLoad = "\0";
-            _lastNetTitle = _lastPingTitle = "\0";
-            _cpuIdlePrev = _cpuTotalPrev = -1;
-            NetChart.Clear();
-            PingChart.Clear();
-            UpdateNetworkInterfaces("");
-        }
+        if (!on) ResetMetrics();
+    }
+
+    /// <summary>清空当前监控基线与图表（断开或切换会话标签时调用，避免跨主机混算/串图）。</summary>
+    public void ResetMetrics()
+    {
+        UptimeValue.Text = "-"; LoadValue.Text = "-";
+        CpuBar.SetValue(0, ""); MemBar.SetValue(0, ""); SwapBar.SetValue(0, "");
+        ProcBody.Children.Clear(); DiskBody.Children.Clear();
+        NetTitle.Text = "-";
+        PingTitle.Text = "延迟 -";
+        _netInited = false;
+        _lastRx = _lastTx = 0;
+        _lastNetAt = DateTime.MinValue;
+        _lastNetIp = "";
+        _lastSampledInterface = "\0";
+        _lastProcs = _lastDisks = "\0";
+        _lastUptime = _lastLoad = "\0";
+        _lastNetTitle = _lastPingTitle = "\0";
+        _cpuIdlePrev = _cpuTotalPrev = -1;
+        NetChart.Clear();
+        PingChart.Clear();
+        UpdateNetworkInterfaces("");
     }
 
     /// <summary>解析 KEY=value 文本(见 MonitorCommand 输出)并刷新各控件。</summary>

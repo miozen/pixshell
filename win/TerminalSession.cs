@@ -981,8 +981,9 @@ public sealed class TerminalSession : IDisposable
     /// 一次性远端命令执行（独立通道，不干扰交互式 PTY shell）：工具面板/监控侧栏/系统信息用。
     /// 对齐 mac SSHSession.exec —— 新建一条 SshCommand 通道，跑完拿全部输出即关闭。
     /// </summary>
-    public async Task<string> ExecAsync(string command)
+    public async Task<string> ExecAsync(string command, TimeSpan? timeout = null)
     {
+        var effectiveTimeout = timeout is { TotalMilliseconds: > 0 } ? timeout.Value : TimeSpan.FromSeconds(20);
         // 本机会话：另起一次性 cmd /c，不干扰交互 shell。
         if (_isLocal)
         {
@@ -1003,9 +1004,11 @@ public sealed class TerminalSession : IDisposable
                     };
                     using var p = Process.Start(psi);
                     if (p == null) return "";
+                    using var cts = new CancellationTokenSource(effectiveTimeout);
+                    using var reg = cts.Token.Register(() => { try { if (!p.HasExited) p.Kill(entireProcessTree: true); } catch { } });
                     var stdout = p.StandardOutput.ReadToEnd();
                     var stderr = p.StandardError.ReadToEnd();
-                    p.WaitForExit(20_000);
+                    p.WaitForExit((int)effectiveTimeout.TotalMilliseconds);
                     return string.IsNullOrEmpty(stdout) ? stderr : stdout;
                 });
             }
@@ -1020,6 +1023,10 @@ public sealed class TerminalSession : IDisposable
         {
             var sshExe = LocateOpenSSH();
             if (sshExe == null) return "执行失败: 未找到系统 OpenSSH 客户端";
+            var sessionTokenOpenSsh = _sessionDisconnectCts?.Token ?? CancellationToken.None;
+            using var callCtsOpenSsh = CancellationTokenSource.CreateLinkedTokenSource(sessionTokenOpenSsh);
+            callCtsOpenSsh.CancelAfter(effectiveTimeout);
+            var ctOpenSsh = callCtsOpenSsh.Token;
             return await Task.Run(() =>
             {
                 try
@@ -1049,9 +1056,12 @@ public sealed class TerminalSession : IDisposable
                     psi.ArgumentList.Add(command);
                     using var p = Process.Start(psi);
                     if (p == null) return "";
+                    using var reg = ctOpenSsh.Register(() => { try { if (!p.HasExited) p.Kill(entireProcessTree: true); } catch { } });
                     var stdout = p.StandardOutput.ReadToEnd();
                     var stderr = p.StandardError.ReadToEnd();
-                    p.WaitForExit(20_000);
+                    p.WaitForExit((int)effectiveTimeout.TotalMilliseconds);
+                    if (ctOpenSsh.IsCancellationRequested)
+                        return sessionTokenOpenSsh.IsCancellationRequested ? "执行取消: 会话已断开" : "执行超时";
                     return string.IsNullOrEmpty(stdout) ? stderr : stdout;
                 }
                 catch (Exception ex)
@@ -1063,14 +1073,14 @@ public sealed class TerminalSession : IDisposable
         if (_ssh is not { IsConnected: true }) return "";
         var sessionToken = _sessionDisconnectCts?.Token ?? CancellationToken.None;
         using var callCts = CancellationTokenSource.CreateLinkedTokenSource(sessionToken);
-        callCts.CancelAfter(TimeSpan.FromSeconds(20));
+        callCts.CancelAfter(effectiveTimeout);
         var ct = callCts.Token;
         try
         {
             return await Task.Run(() =>
             {
                 using var cmd = _ssh.CreateCommand(command);
-                cmd.CommandTimeout = TimeSpan.FromSeconds(20);
+                cmd.CommandTimeout = effectiveTimeout;
                 ct.ThrowIfCancellationRequested();
                 var result = cmd.Execute();
                 return string.IsNullOrEmpty(result) ? (cmd.Error ?? "") : result;
